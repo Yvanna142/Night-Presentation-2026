@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>ECOCHARGE — Kinetic Power Bank Kiosk & Energy Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #050a0f;
+      --panel-bg: rgba(13, 23, 34, 0.86);
+      --emerald-glow: #10b981;
+      --cyan-glow: #06b6d4;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-deep);
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+    h1, h2, h3, .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+    .fluid-brand { font-size: clamp(1.25rem, 2.5vw, 1.75rem); }
+    .fluid-h2 { font-size: clamp(1.1rem, 2vw, 1.4rem); }
+    .fluid-kpi { font-size: clamp(1.35rem, 2.8vw, 2rem); }
+
+    @keyframes floatBot {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes radarSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.12); opacity: 0; }
+      100% { transform: scale(1.12); opacity: 0; }
+    }
+
+    .bot-float { animation: floatBot 3.6s ease-in-out infinite; }
+    .halo-cw { animation: spinSlow 18s linear infinite; transform-origin: center; }
+    .halo-ccw { animation: spinReverse 12s linear infinite; transform-origin: center; }
+    .visor-sweep { animation: radarSweep 2.8s ease-in-out infinite; }
+    .ring-pulse { animation: pulseRing 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite; transform-origin: center; }
+
+    .cyber-grid {
+      background-image:
+        linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(6, 182, 212, 0.06) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+    .glass-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(52, 211, 153, 0.18);
+      backdrop-filter: blur(14px);
+    }
+    .touch-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    #gearSvg {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .oled-screen {
+      background: #020813;
+      border: 2px solid #1e293b;
+      box-shadow: inset 0 0 18px rgba(6, 182, 212, 0.25), 0 0 16px rgba(6, 182, 212, 0.12);
+    }
+    #ecobot-qr-box img,
+    #ecobot-qr-box canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body class="cyber-grid selection:bg-emerald-500 selection:text-slate-950">
+
+  <!-- =========================================================
+       STAGE 1 & 2: ECOBOT STANDBY AVATAR + LIVE QR AWAKENING
+       ========================================================= -->
+  <section id="stage-standby" class="min-h-[100dvh] w-full flex flex-col justify-between p-4 sm:p-8 relative overflow-hidden">
+    <!-- Top Bar -->
+    <header class="flex items-center justify-between z-20 max-w-6xl w-full mx-auto">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400 font-bold">
+          ⚡
+        </div>
+        <div>
+          <span class="font-display font-bold tracking-wider text-white fluid-brand">ECOCHARGE</span>
+          <span class="block text-[11px] font-mono-tech text-emerald-400 uppercase tracking-widest">ENES 100 • 1:16 Kinetic System</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleLanguage(event)" class="touch-target px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-emerald-400 text-xs font-mono-tech font-bold text-emerald-300 transition">
+          <span id="standby-lang-label">EN / FR</span>
+        </button>
+        <button type="button" onclick="enterMainKiosk(event)" class="touch-target px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold uppercase tracking-wider shadow-lg shadow-emerald-500/20 transition">
+          <span data-i18n="skipToKiosk">Launch Kiosk →</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center EcoBot + QR Awakening Container -->
+    <main class="my-auto py-6 z-20 max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <!-- EcoBot Interactive Avatar -->
+      <div id="ecobot-avatar-zone" onclick="awakenEcoBot(event)" class="lg:col-span-6 flex flex-col items-center text-center cursor-pointer select-none">
+        <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center bot-float">
+          <svg viewBox="0 0 260 260" class="w-full h-full drop-shadow-[0_0_28px_rgba(16,185,129,0.35)]">
+            <circle cx="130" cy="130" r="115" fill="none" stroke="rgba(16,185,129,0.28)" stroke-width="2" class="ring-pulse" />
+            <circle cx="130" cy="130" r="106" fill="none" stroke="rgba(16,185,129,0.45)" stroke-width="2" stroke-dasharray="18 10 6 10" class="halo-cw" />
+            <circle cx="130" cy="130" r="92" fill="none" stroke="rgba(6,182,212,0.45)" stroke-width="1.5" stroke-dasharray="8 12" class="halo-ccw" />
+
+            <!-- Antenna -->
+            <line x1="130" y1="36" x2="130" y2="56" stroke="#34d399" stroke-width="4" stroke-linecap="round" />
+            <circle cx="130" cy="30" r="7" fill="#10b981" />
+
+            <!-- Side Ear Nodes -->
+            <rect x="44" y="106" width="14" height="44" rx="7" fill="#0f172a" stroke="#06b6d4" stroke-width="2.5" />
+            <rect x="202" y="106" width="14" height="44" rx="7" fill="#0f172a" stroke="#06b6d4" stroke-width="2.5" />
+
+            <!-- Main Head Chassis -->
+            <rect x="58" y="56" width="144" height="126" rx="34" fill="#0b1320" stroke="#34d399" stroke-width="3" />
+
+            <!-- Visor -->
+            <defs>
+              <clipPath id="visorClip">
+                <rect x="74" y="78" width="112" height="58" rx="18" />
+              </clipPath>
+            </defs>
+            <rect x="74" y="78" width="112" height="58" rx="18" fill="#020617" stroke="#06b6d4" stroke-width="2" />
+            <g clip-path="url(#visorClip)">
+              <rect x="50" y="78" width="38" height="58" fill="rgba(16,185,129,0.16)" class="visor-sweep" />
+              <circle cx="104" cy="107" r="11" fill="#10b981" />
+              <circle cx="107" cy="104" r="3.5" fill="#ecfdf5" />
+              <circle cx="156" cy="107" r="11" fill="#10b981" />
+              <circle cx="159" cy="104" r="3.5" fill="#ecfdf5" />
+            </g>
+
+            <!-- Mouth -->
+            <path id="bot-mouth" d="M 104 154 Q 130 170 156 154" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round" />
+
+            <!-- Chest Core Badge -->
+            <rect x="92" y="190" width="76" height="28" rx="14" fill="#0f172a" stroke="#10b981" stroke-width="2" />
+            <text x="130" y="208" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">1:16 • 75F</text>
+          </svg>
+        </div>
+
+        <div class="mt-3 px-5 py-3 rounded-2xl glass-card max-w-md">
+          <p id="standby-bot-speech" class="text-sm sm:text-base font-medium text-emerald-200" data-i18n="standbySpeech">
+            "Touch the screen or move your cursor to wake me up and sync to your phone!"
+          </p>
+        </div>
+      </div>
+
+      <!-- QR Code Awakening Card -->
+      <div id="qr-awakening-panel" class="lg:col-span-6 transition-all duration-500 opacity-95">
+        <div class="glass-card rounded-3xl p-6 sm:p-7 text-center shadow-2xl border border-emerald-400/35">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono-tech mb-4">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="qr-status-badge" data-i18n="qrBadgeStandby">STANDBY • TAP ANYWHERE TO SYNC</span>
+          </div>
+
+          <!-- Toggle Between Ecocharge App & Google Slides Presentation -->
+          <div class="flex justify-center mb-4">
+            <div class="inline-flex rounded-xl bg-slate-950/90 p-1 border border-slate-800" role="tablist">
+              <button
+                id="btn-qr-ecocharge"
+                type="button"
+                onclick="switchLiveQR('ecocharge', event)"
+                class="touch-target px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500 text-slate-950 transition"
+              >
+                <span data-i18n="qrTabApp">Ecocharge App</span>
+              </button>
+              <button
+                id="btn-qr-presentation"
+                type="button"
+                onclick="switchLiveQR('presentation', event)"
+                class="touch-target px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition"
+              >
+                <span data-i18n="qrTabPres">Presentation</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- High-Contrast White QR Frame for Reliable Phone Camera Scanning -->
+          <div class="bg-white p-4 rounded-2xl shadow-inner mx-auto w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+            <div id="ecobot-qr-box" class="w-full h-full flex items-center justify-center"></div>
+          </div>
+
+          <p id="ecobot-qr-caption" class="mt-4 text-sm font-semibold text-emerald-300" data-i18n="qrCaptionApp">
+            Scan with your phone camera to open the responsive ECOCHARGE kiosk
+          </p>
+
+          <!-- Direct Clickable Link Fallback -->
+          <a
+            id="ecobot-direct-link"
+            href="https://yvanna142.github.io/ECOCHARGE_2026/"
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick="event.stopPropagation()"
+            class="inline-block mt-1 text-xs font-mono-tech text-cyan-300 hover:text-cyan-200 underline break-all"
+          >
+            yvanna142.github.io/ECOCHARGE_2026/
+          </a>
+
+          <!-- Auto-Launch Timer + Direct Launch Button -->
+          <div class="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onclick="enterMainKiosk(event)"
+              class="touch-target w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/25 transition"
+            >
+              <span data-i18n="enterSimulator">Open Interactive Simulator</span>
+            </button>
+            <button
+              id="btn-pause-countdown"
+              type="button"
+              onclick="toggleQrCountdownPause(event)"
+              class="hidden touch-target w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-xs font-mono-tech text-cyan-300 transition"
+            >
+              <span id="qr-countdown-text">Auto-open in 12s (Pause)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Specs Strip -->
+    <footer class="z-20 max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tech text-slate-400 border-t border-slate-800/80 pt-3">
+      <span>GEARBOX: 1:16 PLANETARY • BANK: 2S3P (6 × 2.7V 50F = 75F, 5.4V, 1,093.5 J)</span>
+      <span data-i18n="touchHint">Tap or move mouse to interact</span>
+    </footer>
+  </section>
+
+  <!-- =========================================================
+       STAGE 3: MAIN INTERACTIVE KIOSK & CALCULATOR INTERFACE
+       ========================================================= -->
+  <div id="stage-kiosk" class="hidden min-h-[100dvh] flex flex-col">
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="returnToStandby()" title="Back to EcoBot QR Screen" class="touch-target px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 text-emerald-400 text-xs font-mono-tech font-bold transition">
+            ← QR / BOT
+          </button>
+          <div>
+            <h1 class="font-display font-bold text-white fluid-brand leading-none">ECOCHARGE</h1>
+            <p class="text-[11px] font-mono-tech text-cyan-400">1:16 Planetary • 75F 2S3P Supercap</p>
+          </div>
+        </div>
+
+        <!-- Primary Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <button id="tab-btn-sim" type="button" onclick="switchKioskTab('sim')" class="touch-target px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500 text-slate-950 transition">
+            <span data-i18n="tabSim">⚡ Crank Lab</span>
+          </button>
+          <button id="tab-btn-calc" type="button" onclick="switchKioskTab('calc')" class="touch-target px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition">
+            <span data-i18n="tabCalc">🌱 Eco Savings (4 Palliers)</span>
+          </button>
+          <button id="tab-btn-hw" type="button" onclick="switchKioskTab('hw')" class="touch-target px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition">
+            <span data-i18n="tabHw">🔧 Architecture</span>
+          </button>
+        </nav>
+
+        <!-- Utility Controls -->
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleAudio()" id="btn-audio" class="touch-target px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 text-xs font-mono-tech text-emerald-300 transition">
+            🔊 SFX: ON
+          </button>
+          <button type="button" onclick="toggleLanguage()" class="touch-target px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 text-xs font-mono-tech font-bold text-cyan-300 transition">
+            <span id="kiosk-lang-label">EN / FR</span>
+          </button>
+          <button type="button" onclick="openAnalyticsModal()" class="touch-target px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-xs font-mono-tech text-amber-300 transition">
+            📊 Booth
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+
+      <!-- =====================================================
+           TAB 1: 1:16 CRANK & 75F SUPERCAPACITOR SIMULATOR
+           ===================================================== -->
+      <section id="view-sim" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Interactive 1:16 Planetary Crank -->
+        <div class="lg:col-span-6 glass-card rounded-3xl p-5 sm:p-6 flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-3">
+            <div>
+              <h2 class="font-display font-bold text-white fluid-h2" data-i18n="crankTitle">1:16 Planetary Crank Generator</h2>
+              <p class="text-xs text-slate-400" data-i18n="crankSub">Drag the crank handle in circles or hold the boost button below</p>
+            </div>
+            <span id="rpm-badge" class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 font-mono-tech text-xs font-bold text-cyan-300">
+              0 RPM → 0 RPM
+            </span>
+          </div>
+
+          <!-- Rotary Interactive Planetary Gear SVG -->
+          <div class="relative w-64 h-64 sm:w-72 sm:h-72 my-2 flex items-center justify-center">
+            <svg id="gearSvg" viewBox="0 0 260 260" class="w-full h-full cursor-grab active:cursor-grabbing">
+              <circle cx="130" cy="130" r="112" fill="#09131f" stroke="#1e293b" stroke-width="14" />
+              <circle cx="130" cy="130" r="105" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="6 6" />
+
+              <g id="planet-carrier" transform="rotate(0 130 130)">
+                <circle cx="130" cy="130" r="64" fill="none" stroke="rgba(6,182,212,0.35)" stroke-width="8" />
+                <g transform="translate(130, 66)">
+                  <circle r="22" fill="#0f172a" stroke="#06b6d4" stroke-width="3" stroke-dasharray="5 3" />
+                  <circle r="6" fill="#06b6d4" />
+                </g>
+                <g transform="translate(74.6, 162)">
+                  <circle r="22" fill="#0f172a" stroke="#06b6d4" stroke-width="3" stroke-dasharray="5 3" />
+                  <circle r="6" fill="#06b6d4" />
+                </g>
+                <g transform="translate(185.4, 162)">
+                  <circle r="22" fill="#0f172a" stroke="#06b6d4" stroke-width="3" stroke-dasharray="5 3" />
+                  <circle r="6" fill="#06b6d4" />
+                </g>
+                <line x1="130" y1="130" x2="130" y2="28" stroke="#34d399" stroke-width="6" stroke-linecap="round" />
+                <circle cx="130" cy="28" r="16" fill="#10b981" stroke="#ecfdf5" stroke-width="3" />
+              </g>
+
+              <g id="sun-gear" transform="rotate(0 130 130)">
+                <circle cx="130" cy="130" r="28" fill="#10b981" fill-opacity="0.2" stroke="#34d399" stroke-width="3" stroke-dasharray="4 3" />
+                <circle cx="130" cy="130" r="12" fill="#34d399" />
+              </g>
+            </svg>
+          </div>
+
+          <!-- Crank Controls -->
+          <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+            <button
+              id="btn-crank-hold"
+              type="button"
+              onpointerdown="startAutoCrank()"
+              onpointerup="stopAutoCrank()"
+              onpointerleave="stopAutoCrank()"
+              class="touch-target py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-95 transition select-none"
+            >
+              <span data-i18n="holdCrank">⚡ Hold to Crank (60 RPM)</span>
+            </button>
+            <button
+              type="button"
+              onclick="dischargeCap()"
+              class="touch-target py-3.5 px-4 rounded-2xl bg-slate-900 border border-slate-700 hover:border-rose-400 text-rose-300 font-bold text-xs uppercase tracking-wider transition"
+            >
+              <span data-i18n="resetCap">↺ Discharge Bank (0.00V)</span>
+            </button>
+          </div>
+
+          <!-- Load Simulation Buttons -->
+          <div class="w-full mt-4 pt-4 border-t border-slate-800">
+            <span class="block text-[11px] font-mono-tech text-slate-400 uppercase mb-2" data-i18n="testLoads">Test Real Output Loads on 75F Bank:</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="applyLoadPulse(1.5, 'LED Beacon (1.5W)')" class="touch-target p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-cyan-400 text-xs font-semibold text-cyan-200 transition">
+                🔦 LED (1.5W)
+              </button>
+              <button type="button" onclick="applyLoadPulse(5.0, 'Phone Boost (5W)')" class="touch-target p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-emerald-400 text-xs font-semibold text-emerald-200 transition">
+                📱 Phone (5W)
+              </button>
+              <button type="button" onclick="applyLoadPulse(0.4, 'ESP32 Sensor (0.4W)')" class="touch-target p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-amber-400 text-xs font-semibold text-amber-200 transition">
+                📡 Sensor (0.4W)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: SparkFun Micro OLED + Live Physics Telemetry -->
+        <div class="lg:col-span-6 flex flex-col gap-5">
+          <div class="glass-card rounded-3xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono-tech uppercase tracking-wider text-cyan-400 font-bold">ESP32-C3 • SparkFun Micro OLED (64×48)</span>
+              <span id="oled-state-pill" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-[11px] font-mono-tech text-slate-300">IDLE</span>
+            </div>
+
+            <div class="oled-screen rounded-2xl p-4 sm:p-5 font-mono-tech">
+              <div class="flex items-center justify-between text-xs text-cyan-400 border-b border-cyan-950 pb-2 mb-3">
+                <span>ECOCHARGE 2S3P</span>
+                <span id="oled-power">0.00 W</span>
+              </div>
+              <div class="grid grid-cols-3 gap-3 text-center">
+                <div>
+                  <span class="block text-[10px] text-slate-400">VOLTAGE</span>
+                  <span id="oled-volts" class="text-xl sm:text-2xl font-bold text-white">0.00V</span>
+                  <span class="block text-[10px] text-cyan-400">/ 5.40V MAX</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-slate-400">ENERGY (½CV²)</span>
+                  <span id="oled-joules" class="text-xl sm:text-2xl font-bold text-emerald-400">0.0 J</span>
+                  <span class="block text-[10px] text-emerald-300">/ 1093.5 J</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-slate-400">CHARGE %</span>
+                  <span id="oled-pct" class="text-xl sm:text-2xl font-bold text-amber-300">0%</span>
+                  <span class="block text-[10px] text-slate-400">Ceq = 75F</span>
+                </div>
+              </div>
+              <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden mt-4 border border-slate-800">
+                <div id="cap-bar" class="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-lime-300 transition-all duration-75" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-3xl p-5 sm:p-6">
+            <div class="flex items-start gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xl shrink-0">
+                🤖
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-white text-base" data-i18n="coachTitle">EcoBot Telemetry Coach</h3>
+                <p id="sim-coach-text" class="text-xs sm:text-sm text-slate-300 mt-1" data-i18n="coachDefault">
+                  Crank the 1:16 gearbox to spin the DC generator 16× faster and store clean Joules inside the six 2.7V 50F supercapacitors!
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-4 border-t border-slate-800">
+              <p class="text-xs font-semibold text-amber-300 mb-2" data-i18n="quizPrompt">
+                ⚡ Quick Physics Check: At full 5.4V charge, how much energy does our 75F (2S3P of 50F) bank hold?
+              </p>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="checkPhysicsGuess(405)" class="touch-target py-2 px-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 font-mono-tech text-xs font-bold text-slate-200 transition">
+                  405.0 J
+                </button>
+                <button type="button" onclick="checkPhysicsGuess(1093.5)" class="touch-target py-2 px-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 font-mono-tech text-xs font-bold text-slate-200 transition">
+                  1,093.5 J
+                </button>
+                <button type="button" onclick="checkPhysicsGuess(2187)" class="touch-target py-2 px-3 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 font-mono-tech text-xs font-bold text-slate-200 transition">
+                  2,187.0 J
+                </button>
+              </div>
+              <p id="quiz-feedback" class="text-xs mt-2 text-slate-400"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB 2: 5-QUESTION + 2-SENTENCE ENERGY SAVINGS & 4 PALLIERS
+           ===================================================== -->
+      <section id="view-calc" class="hidden max-w-5xl mx-auto">
+        <div class="glass-card rounded-3xl p-5 sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4 mb-6">
+            <div>
+              <span class="text-xs font-mono-tech uppercase tracking-widest text-emerald-400 font-bold" data-i18n="calcBadge">PERSONAL IMPACT & 4 ECO-GREEN PALLIERS</span>
+              <h2 class="font-display font-bold text-white fluid-h2 mt-1" data-i18n="calcTitle">ECOCHARGE Energy Savings Calculator</h2>
+            </div>
+            <button type="button" onclick="fillDemoCalculator()" class="touch-target px-3.5 py-2 rounded-xl bg-slate-900 border border-cyan-500/40 hover:border-cyan-400 text-xs font-mono-tech text-cyan-300 transition">
+              ✨ Auto-Fill Demo Sample
+            </button>
+          </div>
+
+          <form id="eco-calc-form" onsubmit="calculateEcoSavings(event)" class="space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-slate-900/75 p-4 rounded-2xl border border-slate-800">
+                <label class="block text-xs font-bold text-emerald-300 uppercase mb-2" data-i18n="q1Label">1. Daily Phone / Small Device Top-Ups</label>
+                <select id="calc-q1" class="touch-target w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:border-emerald-400 outline-none">
+                  <option value="1">1 small top-up / day (sensors, earbuds, emergency)</option>
+                  <option value="2" selected>2 partial charges / day (commute + campus/work)</option>
+                  <option value="3">3+ heavy charges / day (power user / gaming / video)</option>
+                </select>
+              </div>
+
+              <div class="bg-slate-900/75 p-4 rounded-2xl border border-slate-800">
+                <label class="block text-xs font-bold text-emerald-300 uppercase mb-2" data-i18n="q2Label">2. Disposable AA / AAA Batteries Used Monthly</label>
+                <select id="calc-q2" class="touch-target w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:border-emerald-400 outline-none">
+                  <option value="0">0 — I strictly avoid single-use alkaline cells</option>
+                  <option value="4" selected>2 to 4 batteries / month (remotes, flashlights, mice)</option>
+                  <option value="10">8+ batteries / month (controllers, gear, toys)</option>
+                </select>
+              </div>
+
+              <div class="bg-slate-900/75 p-4 rounded-2xl border border-slate-800">
+                <label class="block text-xs font-bold text-emerald-300 uppercase mb-2" data-i18n="q3Label">3. Overnight Wall-Charger Leave-In Habit</label>
+                <select id="calc-q3" class="touch-target w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:border-emerald-400 outline-none">
+                  <option value="0">Never — I unplug immediately at 100%</option>
+                  <option value="1" selected>Sometimes — 3 to 4 nights a week</option>
+                  <option value="2">Every night — plugged in 8+ hours with phantom draw</option>
+                </select>
+              </div>
+
+              <div class="bg-slate-900/75 p-4 rounded-2xl border border-slate-800">
+                <label class="block text-xs font-bold text-emerald-300 uppercase mb-2" data-i18n="q4Label">4. Outdoor, Travel, or Power-Outage Backup</label>
+                <select id="calc-q4" class="touch-target w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:border-emerald-400 outline-none">
+                  <option value="1">Rarely — mostly indoors near outlets</option>
+                  <option value="2" selected>Weekly — campus commutes, hikes, or travel</option>
+                  <option value="3">Frequently — off-grid trips, emergencies, fieldwork</option>
+                </select>
+              </div>
+
+              <div class="md:col-span-2 bg-slate-900/75 p-4 rounded-2xl border border-slate-800">
+                <label class="block text-xs font-bold text-emerald-300 uppercase mb-2" data-i18n="q5Label">5. Willingness to Hand-Crank 3–5 Minutes for Emergency Power</label>
+                <select id="calc-q5" class="touch-target w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:border-emerald-400 outline-none">
+                  <option value="1">Only during blackouts or low-battery emergencies</option>
+                  <option value="2" selected>A few times a week while walking, waiting, or studying</option>
+                  <option value="3">Daily — I love generating my own kinetic clean energy!</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/90 p-4 sm:p-5 rounded-2xl border border-cyan-500/30">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label for="calc-sentences" class="text-xs font-bold text-cyan-300 uppercase" data-i18n="sentencesLabel">
+                  ✍️ Write 2 Short Sentences on How You Use Chemical Batteries or Wall Chargers:
+                </label>
+                <span id="sentence-counter" class="text-[11px] font-mono-tech text-slate-400">0 / 2 sentences detected</span>
+              </div>
+              <textarea
+                id="calc-sentences"
+                rows="3"
+                required
+                oninput="updateSentenceCounter()"
+                placeholder="Example: I leave my phone charger plugged into the wall all night and carry a lithium power bank to class. I also throw away disposable AA batteries from my wireless mouse every few weeks."
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 p-3.5 text-sm text-white placeholder-slate-500 outline-none"
+              ></textarea>
+            </div>
+
+            <button
+              type="submit"
+              class="touch-target w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/25 transition"
+            >
+              <span data-i18n="btnCalculate">⚡ Calculate My Energy Savings & Eco Pallier</span>
+            </button>
+          </form>
+
+          <!-- Results & 4-Pallier Visualization -->
+          <div id="calc-results-box" class="hidden mt-8 pt-6 border-t border-slate-800 space-y-6">
+            <div id="pallier-banner" class="rounded-2xl p-5 border bg-emerald-500/10 border-emerald-400/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <span id="pallier-tag" class="inline-block px-3 py-1 rounded-full text-xs font-mono-tech font-bold uppercase bg-emerald-500 text-slate-950 mb-2">
+                  PALLIER 3 OF 4
+                </span>
+                <h3 id="pallier-title" class="font-display font-bold text-xl sm:text-2xl text-white">Kinetic Pioneer</h3>
+                <p id="pallier-desc" class="text-xs sm:text-sm text-slate-300 mt-1"></p>
+              </div>
+              <div class="text-left sm:text-right shrink-0">
+                <span class="block text-[11px] font-mono-tech text-slate-400">ECO-GREEN SCORE</span>
+                <span id="pallier-score" class="font-display font-bold text-3xl text-emerald-400">78 / 100</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div id="p-card-1" class="p-3 rounded-xl border border-slate-800 bg-slate-900/60 opacity-60">
+                <span class="text-[10px] font-mono-tech text-rose-400 font-bold">PALLIER 1 (0–34)</span>
+                <p class="text-xs font-bold text-white mt-0.5">Battery Burner</p>
+              </div>
+              <div id="p-card-2" class="p-3 rounded-xl border border-slate-800 bg-slate-900/60 opacity-60">
+                <span class="text-[10px] font-mono-tech text-amber-400 font-bold">PALLIER 2 (35–59)</span>
+                <p class="text-xs font-bold text-white mt-0.5">Conscious Plugger</p>
+              </div>
+              <div id="p-card-3" class="p-3 rounded-xl border border-slate-800 bg-slate-900/60 opacity-60">
+                <span class="text-[10px] font-mono-tech text-cyan-400 font-bold">PALLIER 3 (60–84)</span>
+                <p class="text-xs font-bold text-white mt-0.5">Kinetic Pioneer</p>
+              </div>
+              <div id="p-card-4" class="p-3 rounded-xl border border-slate-800 bg-slate-900/60 opacity-60">
+                <span class="text-[10px] font-mono-tech text-emerald-400 font-bold">PALLIER 4 (85–100)</span>
+                <p class="text-xs font-bold text-white mt-0.5">Off-Grid Dynamo</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                <span class="text-[11px] font-mono-tech text-slate-400">ANNUAL ENERGY SAVED</span>
+                <p id="kpi-kwh" class="font-display font-bold text-cyan-400 fluid-kpi mt-1">18.4 kWh</p>
+              </div>
+              <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                <span class="text-[11px] font-mono-tech text-slate-400">DISPOSABLE CELLS SAVED</span>
+                <p id="kpi-cells" class="font-display font-bold text-emerald-400 fluid-kpi mt-1">48 / yr</p>
+              </div>
+              <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                <span class="text-[11px] font-mono-tech text-slate-400">CO₂e PREVENTED</span>
+                <p id="kpi-co2" class="font-display font-bold text-lime-300 fluid-kpi mt-1">11.2 kg</p>
+              </div>
+              <div class="bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                <span class="text-[11px] font-mono-tech text-slate-400">1:16 CRANK EQUIVALENT</span>
+                <p id="kpi-crank" class="font-display font-bold text-amber-300 fluid-kpi mt-1">4.2 min/day</p>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/90 p-4 rounded-2xl border border-slate-800 text-xs text-slate-300">
+              <span class="font-mono-tech text-cyan-400 font-bold">ECOBOT HABIT ANALYSIS: </span>
+              <span id="nlp-insight-text"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           TAB 3: HARDWARE ARCHITECTURE & HOTSPOTS
+           ===================================================== -->
+      <section id="view-hw" class="hidden max-w-5xl mx-auto">
+        <div class="glass-card rounded-3xl p-5 sm:p-8">
+          <h2 class="font-display font-bold text-white fluid-h2 mb-2" data-i18n="hwTitle">ECOCHARGE Hardware Subsystem Breakdown</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mb-6" data-i18n="hwSub">Tap any subsystem block below to inspect engineering specs</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            <button type="button" onclick="selectHotspot('gearbox')" class="touch-target text-left p-4 rounded-2xl bg-slate-900 border border-slate-700 hover:border-emerald-400 transition">
+              <span class="text-xs font-mono-tech text-emerald-400 font-bold">01 • MECHANICAL</span>
+              <h3 class="font-display font-bold text-white text-base mt-1">1:16 Planetary Gearbox</h3>
+              <p class="text-xs text-slate-400 mt-1">3D-printed multi-stage step-up gear train</p>
+            </button>
+            <button type="button" onclick="selectHotspot('motor')" class="touch-target text-left p-4 rounded-2xl bg-slate-900 border border-slate-700 hover:border-cyan-400 transition">
+              <span class="text-xs font-mono-tech text-cyan-400 font-bold">02 • TRANSDUCTION</span>
+              <h3 class="font-display font-bold text-white text-base mt-1">DC Motor Generator</h3>
+              <p class="text-xs text-slate-400 mt-1">Permanent-magnet DC generator + Schottky rectifier</p>
+            </button>
+            <button type="button" onclick="selectHotspot('supercap')" class="touch-target text-left p-4 rounded-2xl bg-slate-900 border border-slate-700 hover:border-amber-400 transition">
+              <span class="text-xs font-mono-tech text-amber-400 font-bold">03 • STORAGE</span>
+              <h3 class="font-display font-bold text-white text-base mt-1">2S3P 75F Supercap Bank</h3>
+              <p class="text-xs text-slate-400 mt-1">6 × 2.7V 50F cells (5.4V max, 1,093.5 J)</p>
+            </button>
+            <button type="button" onclick="selectHotspot('esp32')" class="touch-target text-left p-4 rounded-2xl bg-slate-900 border border-slate-700 hover:border-purple-400 transition">
+              <span class="text-xs font-mono-tech text-purple-400 font-bold">04 • TELEMETRY</span>
+              <h3 class="font-display font-bold text-white text-base mt-1">ESP32-C3 + Micro OLED</h3>
+              <p class="text-xs text-slate-400 mt-1">Real-time ADC voltage & Joule monitoring</p>
+            </button>
+          </div>
+
+          <div id="hotspot-detail" class="bg-slate-950/90 border border-emerald-500/30 rounded-2xl p-5">
+            <h3 id="hs-title" class="font-display font-bold text-lg text-emerald-300">01 • 1:16 Planetary Gearbox</h3>
+            <p id="hs-body" class="text-sm text-slate-300 mt-2 leading-relaxed">
+              Converts comfortable human hand-cranking (50–70 RPM) into 800–1,120 RPM at the generator shaft through a compact coaxial 1:16 planetary gear stage, maximizing Faraday EMF induction without bulky external housings.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       BOOTH ANALYTICS & EXPORT MODAL
+       ========================================================= -->
+  <div id="analytics-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-lg w-full max-h-[85dvh] overflow-y-auto p-6 border border-emerald-400/40 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+        <h3 class="font-display font-bold text-lg text-white">📊 ECOCHARGE Booth Analytics</h3>
+        <button type="button" onclick="closeAnalyticsModal()" class="touch-target px-3 py-1 rounded-lg bg-slate-900 text-slate-300 hover:text-white font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-4 font-mono-tech">
+        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+          <span class="text-[10px] text-slate-400">KIOSK SESSIONS</span>
+          <p id="stat-sessions" class="text-xl font-bold text-emerald-400">1</p>
+        </div>
+        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+          <span class="text-[10px] text-slate-400">TOTAL JOULES CRANKED</span>
+          <p id="stat-joules" class="text-xl font-bold text-cyan-400">0 J</p>
+        </div>
+        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+          <span class="text-[10px] text-slate-400">CALCULATORS RUN</span>
+          <p id="stat-calcs" class="text-xl font-bold text-amber-300">0</p>
+        </div>
+        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+          <span class="text-[10px] text-slate-400">INACTIVITY RESET</span>
+          <p id="stat-idle" class="text-xl font-bold text-slate-200">50s</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="exportAnalyticsCSV()" class="touch-target flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs uppercase">
+          ⬇ Export CSV
+        </button>
+        <button type="button" onclick="exportAnalyticsJSON()" class="touch-target flex-1 py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs uppercase">
+          ⬇ Export JSON
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       YOUR TWO LIVE LINKS FOR QR GENERATION
+       ========================================================= */
+    const QR_LINKS = {
+      ecocharge: {
+        url: 'https://yvanna142.github.io/ECOCHARGE_2026/',
+        label: 'yvanna142.github.io/ECOCHARGE_2026/'
+      },
+      presentation: {
+        url: 'https://docs.google.com/presentation/d/1dluv1vlNC7GaV78pfJVKL9JAx5GaSmm4/edit?slide=id.p5#slide=id.p5',
+        label: 'docs.google.com/presentation/.../slide=id.p5'
+      }
+    };
+
+    /* =========================================================
+       STATE & CONSTANTS (1:16 GEARBOX + 2S3P 6x2.7V 50F = 75F)
+       ========================================================= */
+    const GEAR_RATIO = 16;
+    const CAP_FARADS = 75.0;
+    const MAX_VOLTS = 5.4;
+    const MAX_JOULES = 0.5 * CAP_FARADS * MAX_VOLTS * MAX_VOLTS; // 1093.5 J
+
+    let voltage = 0.0;
+    let crankAngle = 0;
+    let sunAngle = 0;
+    let crankRpm = 0;
+    let autoCranking = false;
+    let isDraggingGear = false;
+    let lastPointerAngle = 0;
+
+    let currentLang = 'en';
+    let sfxEnabled = true;
+    let audioCtx = null;
+
+    let standbyAwakened = false;
+    let qrCountdown = 12;
+    let qrCountdownPaused = false;
+    let qrTimerInterval = null;
+    let idleSeconds = 0;
+    let lastMousePos = { x: null, y: null };
+    let activeQrType = 'ecocharge';
+
+    const analytics = JSON.parse(localStorage.getItem('ecocharge_booth_stats') || '{"sessions":1,"totalJoules":0,"calculatorsRun":0,"pallierCounts":{"1":0,"2":0,"3":0,"4":0}}');
+
+    const I18N = {
+      en: {
+        skipToKiosk: 'Launch Kiosk →',
+        standbySpeech: '"Touch the screen or move your cursor to wake me up and sync to your phone!"',
+        awakeSpeech: '"Welcome! Scan my QR code to open ECOCHARGE on your phone, or tap below to crank!"',
+        qrBadgeStandby: 'STANDBY • TAP ANYWHERE TO SYNC',
+        qrBadgeAwake: 'ECOBOT ONLINE • SCAN WITH PHONE CAMERA',
+        qrTabApp: 'Ecocharge App',
+        qrTabPres: 'Presentation',
+        qrCaptionApp: 'Scan with your phone camera to open the responsive ECOCHARGE kiosk',
+        qrCaptionPres: 'Scan with your phone camera to view the ECOCHARGE project slides',
+        enterSimulator: 'Open Interactive Simulator',
+        touchHint: 'Tap or move mouse to interact',
+        tabSim: '⚡ Crank Lab',
+        tabCalc: '🌱 Eco Savings (4 Palliers)',
+        tabHw: '🔧 Architecture',
+        crankTitle: '1:16 Planetary Crank Generator',
+        crankSub: 'Drag the crank handle in circles or hold the boost button below',
+        holdCrank: '⚡ Hold to Crank (60 RPM)',
+        resetCap: '↺ Discharge Bank (0.00V)',
+        testLoads: 'Test Real Output Loads on 75F Bank:',
+        coachTitle: 'EcoBot Telemetry Coach',
+        coachDefault: 'Crank the 1:16 gearbox to spin the DC generator 16× faster and store clean Joules inside the six 2.7V 50F supercapacitors!',
+        quizPrompt: '⚡ Quick Physics Check: At full 5.4V charge, how much energy does our 75F (2S3P of 50F) bank hold?',
+        calcBadge: 'PERSONAL IMPACT & 4 ECO-GREEN PALLIERS',
+        calcTitle: 'ECOCHARGE Energy Savings Calculator',
+        q1Label: '1. Daily Phone / Small Device Top-Ups',
+        q2Label: '2. Disposable AA / AAA Batteries Used Monthly',
+        q3Label: '3. Overnight Wall-Charger Leave-In Habit',
+        q4Label: '4. Outdoor, Travel, or Power-Outage Backup',
+        q5Label: '5. Willingness to Hand-Crank 3–5 Minutes for Emergency Power',
+        sentencesLabel: '✍️ Write 2 Short Sentences on How You Use Chemical Batteries or Wall Chargers:',
+        btnCalculate: '⚡ Calculate My Energy Savings & Eco Pallier',
+        hwTitle: 'ECOCHARGE Hardware Subsystem Breakdown',
+        hwSub: 'Tap any subsystem block below to inspect engineering specs'
+      },
+      fr: {
+        skipToKiosk: 'Lancer le Kiosque →',
+        standbySpeech: '"Touchez l’écran ou bougez la souris pour me réveiller et synchroniser votre téléphone !"',
+        awakeSpeech: '"Bienvenue ! Scannez mon QR code sur votre téléphone ou cliquez ci-dessous pour générer !"',
+        qrBadgeStandby: 'VEILLE • TOUCHEZ POUR SYNCHRONISER',
+        qrBadgeAwake: 'ECOBOT ACTIF • SCANNEZ AVEC VOTRE TÉLÉPHONE',
+        qrTabApp: 'App Ecocharge',
+        qrTabPres: 'Présentation',
+        qrCaptionApp: 'Scannez avec votre téléphone pour ouvrir l’interface mobile ECOCHARGE',
+        qrCaptionPres: 'Scannez avec votre téléphone pour voir la présentation du projet ECOCHARGE',
+        enterSimulator: 'Ouvrir le Simulateur Interactif',
+        touchHint: 'Touchez l’écran ou bougez la souris',
+        tabSim: '⚡ Labo Manivelle',
+        tabCalc: '🌱 Économies (4 Paliers)',
+        tabHw: '🔧 Architecture',
+        crankTitle: 'Générateur Planétaire 1:16',
+        crankSub: 'Tournez la manivelle en cercle ou maintenez le bouton ci-dessous',
+        holdCrank: '⚡ Maintenir (60 TR/MIN)',
+        resetCap: '↺ Décharger le Banc (0.00V)',
+        testLoads: 'Tester des Charges Réelles sur le Banc 75F :',
+        coachTitle: 'Coach Télémétrie EcoBot',
+        coachDefault: 'Actionnez l’engrenage 1:16 pour faire tourner la génératrice 16× plus vite et stocker des Joules dans les six supercondensateurs 2.7V 50F !',
+        quizPrompt: '⚡ Défi Physique : À pleine charge (5.4V), quelle énergie stocke notre banc 75F (2S3P de 50F) ?',
+        calcBadge: 'IMPACT PERSONNEL & 4 PALIERS ÉCO-VERTS',
+        calcTitle: 'Calculateur d’Économies d’Énergie ECOCHARGE',
+        q1Label: '1. Recharges Quotidiennes (Téléphone / Petits Appareils)',
+        q2Label: '2. Piles Jetables AA / AAA Utilisées par Mois',
+        q3Label: '3. Habitude de Charge Nocturne sur Secteur',
+        q4Label: '4. Besoin de Secours en Extérieur ou Voyage',
+        q5Label: '5. Volonté de Tourner la Manivelle 3–5 Min en Secours',
+        sentencesLabel: '✍️ Écrivez 2 Courtes Phrases sur Votre Usage des Piles Chimiques ou Chargeurs :',
+        btnCalculate: '⚡ Calculer Mes Économies & Mon Palier Éco',
+        hwTitle: 'Architecture Matérielle ECOCHARGE',
+        hwSub: 'Touchez un sous-système ci-dessous pour voir ses spécifications'
+      }
+    };
+
+    function renderQRCode(url) {
+      const box = document.getElementById('ecobot-qr-box');
+      if (!box) return;
+      box.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(box, {
+          text: url,
+          width: 220,
+          height: 220,
+          colorDark: '#000000',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    function switchLiveQR(type, e) {
+      if (e) e.stopPropagation();
+      activeQrType = type;
+      const caption = document.getElementById('ecobot-qr-caption');
+      const directLink = document.getElementById('ecobot-direct-link');
+      const btnEco = document.getElementById('btn-qr-ecocharge');
+      const btnPres = document.getElementById('btn-qr-presentation');
+
+      if (type === 'presentation') {
+        renderQRCode(QR_LINKS.presentation.url);
+        directLink.href = QR_LINKS.presentation.url;
+        directLink.textContent = QR_LINKS.presentation.label;
+        caption.textContent = I18N[currentLang].qrCaptionPres;
+        btnPres.className = 'touch-target px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500 text-slate-950 transition';
+        btnEco.className = 'touch-target px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition';
+      } else {
+        renderQRCode(QR_LINKS.ecocharge.url);
+        directLink.href = QR_LINKS.ecocharge.url;
+        directLink.textContent = QR_LINKS.ecocharge.label;
+        caption.textContent = I18N[currentLang].qrCaptionApp;
+        btnEco.className = 'touch-target px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500 text-slate-950 transition';
+        btnPres.className = 'touch-target px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition';
+      }
+      playTone(620, 0.06, 'sine');
+    }
+
+    // Initialize default QR immediately on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQRCode(QR_LINKS.ecocharge.url);
+    });
+
+    function toggleLanguage(e) {
+      if (e) e.stopPropagation();
+      currentLang = currentLang === 'en' ? 'fr' : 'en';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[currentLang][key]) el.textContent = I18N[currentLang][key];
+      });
+      switchLiveQR(activeQrType);
+      playTone(540, 0.06, 'triangle');
+    }
+
+    /* =========================================================
+       WEB AUDIO SFX
+       ========================================================= */
+    function playTone(freq = 440, duration = 0.08, type = 'sine') {
+      if (!sfxEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function toggleAudio() {
+      sfxEnabled = !sfxEnabled;
+      document.getElementById('btn-audio').textContent = sfxEnabled ? '🔊 SFX: ON' : '🔇 SFX: OFF';
+    }
+
+    /* =========================================================
+       STAGE 1 & 2: ECOBOT STANDBY AWAKENING & QR COUNTDOWN
+       ========================================================= */
+    function awakenEcoBot(e) {
+      if (standbyAwakened) return;
+      standbyAwakened = true;
+      playTone(523.25, 0.1, 'sine');
+      setTimeout(() => playTone(659.25, 0.14, 'sine'), 90);
+
+      document.getElementById('standby-bot-speech').textContent = I18N[currentLang].awakeSpeech;
+      document.getElementById('qr-status-badge').textContent = I18N[currentLang].qrBadgeAwake;
+      document.getElementById('qr-awakening-panel').classList.remove('opacity-95');
+      document.getElementById('qr-awakening-panel').classList.add('ring-2', 'ring-emerald-400');
+
+      const btnPause = document.getElementById('btn-pause-countdown');
+      btnPause.classList.remove('hidden');
+      qrCountdown = 12;
+      qrTimerInterval = setInterval(() => {
+        if (qrCountdownPaused) return;
+        qrCountdown--;
+        document.getElementById('qr-countdown-text').textContent = `Auto-open in ${qrCountdown}s (Pause)`;
+        if (qrCountdown <= 0) {
+          clearInterval(qrTimerInterval);
+          enterMainKiosk();
+        }
+      }, 1000);
+    }
+
+    function toggleQrCountdownPause(e) {
+      if (e) e.stopPropagation();
+      qrCountdownPaused = !qrCountdownPaused;
+      document.getElementById('qr-countdown-text').textContent = qrCountdownPaused
+        ? 'Timer Paused (Scan QR)'
+        : `Auto-open in ${qrCountdown}s (Pause)`;
+    }
+
+    document.getElementById('stage-standby').addEventListener('pointerdown', (e) => {
+      if (!standbyAwakened) awakenEcoBot(e);
+    });
+
+    document.getElementById('stage-standby').addEventListener('mousemove', (e) => {
+      if (standbyAwakened) return;
+      if (lastMousePos.x === null) {
+        lastMousePos = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      const dist = Math.hypot(e.clientX - lastMousePos.x, e.clientY - lastMousePos.y);
+      if (dist > 28) awakenEcoBot(e);
+    });
+
+    function enterMainKiosk(e) {
+      if (e) e.stopPropagation();
+      if (qrTimerInterval) clearInterval(qrTimerInterval);
+      document.getElementById('stage-standby').classList.add('hidden');
+      document.getElementById('stage-kiosk').classList.remove('hidden');
+      idleSeconds = 0;
+      playTone(784, 0.12, 'triangle');
+    }
+
+    function returnToStandby() {
+      standbyAwakened = false;
+      qrCountdownPaused = false;
+      lastMousePos = { x: null, y: null };
+      if (qrTimerInterval) clearInterval(qrTimerInterval);
+      document.getElementById('btn-pause-countdown').classList.add('hidden');
+      document.getElementById('standby-bot-speech').textContent = I18N[currentLang].standbySpeech;
+      document.getElementById('qr-status-badge').textContent = I18N[currentLang].qrBadgeStandby;
+      document.getElementById('qr-awakening-panel').classList.remove('ring-2', 'ring-emerald-400');
+      document.getElementById('stage-kiosk').classList.add('hidden');
+      document.getElementById('stage-standby').classList.remove('hidden');
+    }
+
+    function switchKioskTab(tab) {
+      ['sim', 'calc', 'hw'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.className = t === tab
+          ? 'touch-target px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500 text-slate-950 transition'
+          : 'touch-target px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white transition';
+      });
+      playTone(520, 0.05, 'sine');
+    }
+
+    /* =========================================================
+       1:16 PLANETARY GEARBOX & 75F SUPERCAPACITOR PHYSICS LOOP
+       ========================================================= */
+    const gearSvg = document.getElementById('gearSvg');
+
+    function getAngleFromCenter(clientX, clientY) {
+      const rect = gearSvg.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      return Math.atan2(clientY - cy, clientX - cx) * (180 / Math.PI);
+    }
+
+    gearSvg.addEventListener('pointerdown', (e) => {
+      isDraggingGear = true;
+      gearSvg.setPointerCapture(e.pointerId);
+      lastPointerAngle = getAngleFromCenter(e.clientX, e.clientY);
+    });
+
+    gearSvg.addEventListener('pointermove', (e) => {
+      if (!isDraggingGear) return;
+      const currentAngle = getAngleFromCenter(e.clientX, e.clientY);
+      let delta = currentAngle - lastPointerAngle;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      lastPointerAngle = currentAngle;
+
+      const absDeg = Math.abs(delta);
+      if (absDeg > 0.5) {
+        crankAngle = (crankAngle + delta) % 360;
+        sunAngle = (sunAngle + delta * GEAR_RATIO) % 360;
+        crankRpm = Math.min(120, Math.round(absDeg * 10));
+        injectMechanicalEnergy(absDeg * 0.045);
+      }
+    });
+
+    gearSvg.addEventListener('pointerup', () => { isDraggingGear = false; });
+    gearSvg.addEventListener('pointercancel', () => { isDraggingGear = false; });
+
+    function startAutoCrank() { autoCranking = true; }
+    function stopAutoCrank() { autoCranking = false; }
+
+    function injectMechanicalEnergy(joulesAdded) {
+      if (voltage >= MAX_VOLTS) return;
+      const currentJ = 0.5 * CAP_FARADS * voltage * voltage;
+      const nextJ = Math.min(MAX_JOULES, currentJ + joulesAdded);
+      const actualAdded = nextJ - currentJ;
+      voltage = Math.sqrt((2 * nextJ) / CAP_FARADS);
+
+      analytics.totalJoules = Math.round((analytics.totalJoules + actualAdded) * 10) / 10;
+      localStorage.setItem('ecocharge_booth_stats', JSON.stringify(analytics));
+
+      if (Math.random() < 0.25) playTone(260 + voltage * 85, 0.04, 'triangle');
+    }
+
+    function dischargeCap() {
+      voltage = 0.0;
+      crankRpm = 0;
+      playTone(220, 0.14, 'sawtooth');
+      document.getElementById('sim-coach-text').textContent =
+        'Supercapacitor bank safely discharged to 0.00V. Ready for a fresh 1:16 kinetic run!';
+    }
+
+    function applyLoadPulse(watts, label) {
+      const currentJ = 0.5 * CAP_FARADS * voltage * voltage;
+      const energyNeeded = watts * 6;
+      if (currentJ < 5) {
+        document.getElementById('sim-coach-text').textContent =
+          `Not enough stored Joules to power ${label}. Crank the 1:16 gearbox first!`;
+        playTone(180, 0.12, 'sawtooth');
+        return;
+      }
+      const nextJ = Math.max(0, currentJ - energyNeeded);
+      voltage = Math.sqrt((2 * nextJ) / CAP_FARADS);
+      document.getElementById('sim-coach-text').textContent =
+        `Powered ${label} for 6 seconds! Consumed ${Math.min(currentJ, energyNeeded).toFixed(1)} J from the 75F bank.`;
+      playTone(680, 0.1, 'sine');
+    }
+
+    function checkPhysicsGuess(val) {
+      const fb = document.getElementById('quiz-feedback');
+      if (val === 1093.5) {
+        fb.className = 'text-xs mt-2 text-emerald-400 font-semibold';
+        fb.textContent = '✓ Spot on! E = ½ × 75F × (5.4V)² = 1,093.5 Joules across our six 2.7V 50F supercapacitors.';
+        playTone(880, 0.12, 'sine');
+      } else {
+        fb.className = 'text-xs mt-2 text-amber-300';
+        fb.textContent = 'Close! Remember: 2S3P of 50F gives Ceq = 75F and Vmax = 5.4V. Try E = ½ C V² again!';
+        playTone(300, 0.1, 'triangle');
+      }
+    }
+
+    setInterval(() => {
+      if (autoCranking) {
+        crankRpm = 60;
+        crankAngle = (crankAngle + 18) % 360;
+        sunAngle = (sunAngle + 18 * GEAR_RATIO) % 360;
+        injectMechanicalEnergy(0.85);
+      } else if (!isDraggingGear) {
+        crankRpm = Math.max(0, crankRpm - 4);
+      }
+
+      if (voltage > 0) voltage = Math.max(0, voltage - 0.0004);
+
+      const joules = 0.5 * CAP_FARADS * voltage * voltage;
+      const pct = Math.min(100, Math.round((joules / MAX_JOULES) * 100));
+      const estWatts = crankRpm > 0 ? ((crankRpm / 60) * 14.5).toFixed(2) : '0.00';
+
+      document.getElementById('planet-carrier').setAttribute('transform', `rotate(${crankAngle} 130 130)`);
+      document.getElementById('sun-gear').setAttribute('transform', `rotate(${sunAngle} 130 130)`);
+      document.getElementById('rpm-badge').textContent = `${crankRpm} RPM → ${crankRpm * GEAR_RATIO} RPM`;
+
+      document.getElementById('oled-volts').textContent = `${voltage.toFixed(2)}V`;
+      document.getElementById('oled-joules').textContent = `${joules.toFixed(1)} J`;
+      document.getElementById('oled-pct').textContent = `${pct}%`;
+      document.getElementById('oled-power').textContent = `${estWatts} W`;
+      document.getElementById('cap-bar').style.width = `${pct}%`;
+
+      const pill = document.getElementById('oled-state-pill');
+      if (voltage >= 5.38) {
+        pill.textContent = 'FULL 5.4V';
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[11px] font-mono-tech text-emerald-300 font-bold';
+      } else if (crankRpm > 0) {
+        pill.textContent = 'CHARGING';
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-[11px] font-mono-tech text-cyan-300 font-bold';
+      } else {
+        pill.textContent = 'READY';
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-slate-800 text-[11px] font-mono-tech text-slate-300';
+      }
+    }, 50);
+
+    /* =========================================================
+       5-QUESTION + 2-SENTENCE ENERGY SAVINGS & 4-PALLIER ENGINE
+       ========================================================= */
+    function updateSentenceCounter() {
+      const text = document.getElementById('calc-sentences').value.trim();
+      const parts = text.split(/[.!?]+/).map(s => s.trim()).filter(Boolean);
+      document.getElementById('sentence-counter').textContent = `${parts.length} / 2 sentences detected`;
+    }
+
+    function fillDemoCalculator() {
+      document.getElementById('calc-q1').value = '2';
+      document.getElementById('calc-q2').value = '4';
+      document.getElementById('calc-q3').value = '2';
+      document.getElementById('calc-q4').value = '2';
+      document.getElementById('calc-q5').value = '3';
+      document.getElementById('calc-sentences').value =
+        'I leave my phone charger plugged into the wall overnight every day and carry a lithium power bank on campus. I also throw away disposable AA batteries from my wireless mouse and flashlight every month.';
+      updateSentenceCounter();
+      playTone(600, 0.08, 'sine');
+    }
+
+    function calculateEcoSavings(e) {
+      e.preventDefault();
+      const q1 = Number(document.getElementById('calc-q1').value);
+      const q2 = Number(document.getElementById('calc-q2').value);
+      const q3 = Number(document.getElementById('calc-q3').value);
+      const q4 = Number(document.getElementById('calc-q4').value);
+      const q5 = Number(document.getElementById('calc-q5').value);
+      const rawText = document.getElementById('calc-sentences').value.trim().toLowerCase();
+
+      let keywordImpact = 0;
+      const triggers = [];
+      if (/overnight|all night|plugged|vampire|phantom|wall/.test(rawText)) {
+        keywordImpact += 8;
+        triggers.push('overnight wall-vampire draw');
+      }
+      if (/aa|aaa|disposable|alkaline|throw away|trash|single-use/.test(rawText)) {
+        keywordImpact += 10;
+        triggers.push('single-use alkaline waste');
+      }
+      if (/lithium|power bank|powerbank|battery pack/.test(rawText)) {
+        keywordImpact += 7;
+        triggers.push('lithium cell degradation');
+      }
+      if (/solar|rechargeable|unplug|eco|green|save/.test(rawText)) {
+        keywordImpact += 6;
+        triggers.push('existing eco-conscious habits');
+      }
+
+      const baseScore = (q5 * 16) + (q4 * 8) + (q1 * 5) + (q2 === 0 ? 12 : 6) + (q3 === 0 ? 10 : 5) + keywordImpact;
+      const ecoScore = Math.max(15, Math.min(99, Math.round(baseScore)));
+
+      let pallier = 1;
+      let pTitle = 'Battery Burner';
+      let pDesc = 'High reliance on wall outlets and disposable cells. Switching just your daily top-ups to ECOCHARGE eliminates heavy chemical waste.';
+      if (ecoScore >= 85) {
+        pallier = 4;
+        pTitle = 'Off-Grid Dynamo';
+        pDesc = 'Top-tier kinetic champion! Your habits maximize clean supercapacitor storage and eliminate single-use battery waste.';
+      } else if (ecoScore >= 60) {
+        pallier = 3;
+        pTitle = 'Kinetic Pioneer';
+        pDesc = 'Strong sustainability mindset! A few minutes on the 1:16 crank offsets your daily portable device energy.';
+      } else if (ecoScore >= 35) {
+        pallier = 2;
+        pTitle = 'Conscious Plugger';
+        pDesc = 'You are ready to cut phantom wall charging and replace disposable AA/AAA cells with clean supercapacitor power.';
+      }
+
+      const annualKwh = ((q1 * 4.8) + (q3 * 3.6) + (q4 * 2.5) + (keywordImpact * 0.25)).toFixed(1);
+      const cellsSaved = (q2 * 12) + (/aa|aaa|disposable/.test(rawText) ? 12 : 0);
+      const co2Saved = (Number(annualKwh) * 0.42 + cellsSaved * 0.11).toFixed(1);
+      const dailyCrankMin = Math.max(1.5, ((Number(annualKwh) * 1000) / 365 / 9.5)).toFixed(1);
+
+      document.getElementById('pallier-tag').textContent = `PALLIER ${pallier} OF 4`;
+      document.getElementById('pallier-title').textContent = pTitle;
+      document.getElementById('pallier-desc').textContent = pDesc;
+      document.getElementById('pallier-score').textContent = `${ecoScore} / 100`;
+
+      [1, 2, 3, 4].forEach(idx => {
+        const card = document.getElementById(`p-card-${idx}`);
+        card.className = idx === pallier
+          ? 'p-3 rounded-xl border-2 border-emerald-400 bg-emerald-500/15 shadow-lg shadow-emerald-500/15 scale-[1.02] transition'
+          : 'p-3 rounded-xl border border-slate-800 bg-slate-900/60 opacity-50 transition';
+      });
+
+      document.getElementById('kpi-kwh').textContent = `${annualKwh} kWh`;
+      document.getElementById('kpi-cells').textContent = `${cellsSaved} / yr`;
+      document.getElementById('kpi-co2').textContent = `${co2Saved} kg`;
+      document.getElementById('kpi-crank').textContent = `${dailyCrankMin} min/day`;
+
+      document.getElementById('nlp-insight-text').textContent = triggers.length
+        ? `Detected ${triggers.join(', ')} in your 2-sentence profile. Replacing these cycles with ECOCHARGE’s 500,000-cycle 75F supercapacitor bank prevents toxic lithium/alkaline disposal.`
+        : `Your 2-sentence profile shows steady portable charging demand that ECOCHARGE’s 1:16 kinetic generator can offset cleanly without battery degradation.`;
+
+      document.getElementById('calc-results-box').classList.remove('hidden');
+
+      analytics.calculatorsRun += 1;
+      analytics.pallierCounts[String(pallier)] = (analytics.pallierCounts[String(pallier)] || 0) + 1;
+      localStorage.setItem('ecocharge_booth_stats', JSON.stringify(analytics));
+      playTone(740, 0.14, 'sine');
+    }
+
+    /* =========================================================
+       HARDWARE HOTSPOTS & ANALYTICS MODAL
+       ========================================================= */
+    const HOTSPOTS = {
+      gearbox: {
+        title: '01 • 1:16 Planetary Gearbox',
+        body: 'Converts comfortable human hand-cranking (50–70 RPM) into 800–1,120 RPM at the generator shaft through a compact coaxial 1:16 planetary gear stage, maximizing Faraday EMF induction.'
+      },
+      motor: {
+        title: '02 • DC Motor Generator & Rectifier',
+        body: 'High-torque permanent-magnet DC motor driven in reverse as a generator, paired with low-drop Schottky blocking diodes to prevent back-feeding from the supercapacitors.'
+      },
+      supercap: {
+        title: '03 • 2S3P 75F Supercapacitor Bank (6 × 2.7V 50F)',
+        body: 'Six 2.7V 50F supercapacitors wired in 2-series × 3-parallel yield 75F equivalent capacitance at 5.4V max (1,093.5 J), surviving 500,000+ charge cycles with zero lithium fire risk.'
+      },
+      esp32: {
+        title: '04 • ESP32-C3 + SparkFun Micro OLED Telemetry',
+        body: 'Samples capacitor bank voltage via precision voltage divider ADC and displays real-time Voltage (V), Energy (J), and State-of-Charge (%) on the 64×48 SparkFun Micro OLED.'
+      }
+    };
+
+    function selectHotspot(key) {
+      document.getElementById('hs-title').textContent = HOTSPOTS[key].title;
+      document.getElementById('hs-body').textContent = HOTSPOTS[key].body;
+      playTone(580, 0.06, 'sine');
+    }
+
+    function openAnalyticsModal() {
+      document.getElementById('stat-sessions').textContent = analytics.sessions;
+      document.getElementById('stat-joules').textContent = `${analytics.totalJoules} J`;
+      document.getElementById('stat-calcs').textContent = analytics.calculatorsRun;
+      document.getElementById('analytics-modal').classList.remove('hidden');
+    }
+
+    function closeAnalyticsModal() {
+      document.getElementById('analytics-modal').classList.add('hidden');
+    }
+
+    function exportAnalyticsCSV() {
+      const csv = `Metric,Value\nSessions,${analytics.sessions}\nTotal_Joules,${analytics.totalJoules}\nCalculators_Run,${analytics.calculatorsRun}\nPallier_1,${analytics.pallierCounts['1']}\nPallier_2,${analytics.pallierCounts['2']}\nPallier_3,${analytics.pallierCounts['3']}\nPallier_4,${analytics.pallierCounts['4']}\n`;
+      downloadBlob(csv, 'ecocharge_booth_analytics.csv', 'text/csv');
+    }
+
+    function exportAnalyticsJSON() {
+      downloadBlob(JSON.stringify(analytics, null, 2), 'ecocharge_booth_analytics.json', 'application/json');
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    /* =========================================================
+       50-SECOND INACTIVITY AUTO-RESET TO ECOBOT STANDBY
+       ========================================================= */
+    ['pointerdown', 'keydown', 'input'].forEach(evt => {
+      window.addEventListener(evt, () => { idleSeconds = 0; });
+    });
+
+    setInterval(() => {
+      if (document.getElementById('stage-kiosk').classList.contains('hidden')) return;
+      if (!document.getElementById('analytics-modal').classList.contains('hidden')) return;
+      if (document.activeElement && ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      idleSeconds++;
+      document.getElementById('stat-idle').textContent = `${Math.max(0, 50 - idleSeconds)}s`;
+      if (idleSeconds >= 50) {
+        idleSeconds = 0;
+        returnToStandby();
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
